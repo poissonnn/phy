@@ -1,0 +1,3 @@
+réaliser une class circle avec juste les infos comme la position la masse la couleur
+
+une class render qui a juste les shader vao et vbo

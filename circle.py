@@ -1,7 +1,11 @@
 import moderngl
 import numpy as np
-import math
+
 import pygame
+
+# in case pi ever change ¯\_(ツ)_/¯
+pi = 3.14159265358979323846
+
 
 # --- color monolith ---
 
@@ -44,11 +48,13 @@ class Scene:
                 in vec2 in_vert;
                 in vec3 in_color;
 
+                uniform vec2 offset;
+
                 out vec3 v_color;
 
                 void main() {
                     v_color = in_color;
-                    gl_Position = vec4(in_vert, 0.0, 1.0);
+                    gl_Position = vec4(in_vert + offset, 0.0, 1.0);
                 }
             
             """,
@@ -65,6 +71,11 @@ class Scene:
             """,
         )
 
+        self.x, self.y = 0.0, 0.0
+        self.vx, self.vy = 0.2, 0.0
+
+        
+
         # create vbo and vao shader and buffer at init
         self.vbo = ctx.buffer(self.vertices.tobytes())
         self.vao = ctx.vertex_array(self.prog, self.vbo, "in_vert", "in_color")
@@ -75,25 +86,55 @@ class Scene:
         screen_color = [255/255, 255/255, 255/255]
         self.ctx.screen.clear(color=(screen_color[0], screen_color[1], screen_color[2], 1.0))
 
+        self.prog["offset"].value = (self.x, self.y)
+
         #render the vertex
         self.vao.render()
 
-def circle_vertices(radius, segment, color):
-    angle_segment = math.radians(360/segment)
+    def update(self, delta_time):
+        #a
+        self.x += self.vx * delta_time
+        self.x += self.vy * delta_time
 
-    x = round((np.cos(angle_segment) / radius), 4)
-    y = round((np.sin(angle_segment) / radius), 4)
 
-    print(x)
-    print(y)
+def circle_vertices(x, y, radius, number_segment, color):
+    segment_angle_degrees = 360 / number_segment
+    #print(segment_angle_degrees)
+
+    segment_angle_radian = (pi / 180) * segment_angle_degrees
+    #print(segment_angle_radian)
+
+    circle_x = []
+    circle_y = []
     
-    vertices = np.asarray([
-        x  , y  , 0, 0, 0,
-        0.0, 0.0, 0, 0, 0,
-        x  , 0.0, 0, 0, 0
-    ], dtype='f4')
+    #manually create the first vertex to allow the first triangle to generate
+    circle_x.append(radius + x)
+    circle_y.append(0.0 + y)
+    
+    for i in range(number_segment):
+
+        circle_x.append((np.cos( (i+1) * segment_angle_radian) * radius + x))
+        circle_y.append((np.sin( (i+1) * segment_angle_radian) * radius + y))
+        # add the center and last triangle vertex to generate fully
+        circle_x.append(0.0 + x)
+        circle_y.append(0.0 + y)
+
+        circle_x.append((np.cos( (i+1) * segment_angle_radian) * radius + x))
+        circle_y.append((np.sin( (i+1) * segment_angle_radian) * radius + y))
+
+
+    xs = np.array(circle_x)
+    ys = np.array(circle_y)
+    # fill every column with the same color
+    r = np.full(len(circle_x), color[0])
+    g = np.full(len(circle_x), color[1])
+    b = np.full(len(circle_x), color[2])
+    
+    vertices = np.column_stack((xs, ys, r, g, b)).astype("f4")
 
     return vertices
+
+
 
 
 def main():
@@ -107,24 +148,27 @@ def main():
     pygame.init()
     pygame.display.set_mode((600, 600), flags=pygame.OPENGL | pygame.DOUBLEBUF, vsync=True)
 
+    clock = pygame.time.Clock()
+
     ctx = moderngl.get_context()
 
+    # build / init a circle
+    circle_vertices1 = circle_vertices(0.0, 0.0, 0.5, 24, orange)
 
-    circle_vertices1 = circle_vertices(0.5, 16, orange)
-
-
+    
     scene = Scene(ctx,circle_vertices1)    
 
     #keep rendering the scene and check for input
     running = True
 
     while running:
+        delta_time = clock.tick(60) / 1000
 
         for event in pygame.event.get():
-
-            if event.type == pygame.KEYDOWN:
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_e:
                 running = False
 
+        scene.update(delta_time)
         scene.render()
 
         pygame.display.flip()
