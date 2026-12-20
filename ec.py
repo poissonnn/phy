@@ -1,6 +1,8 @@
 import math
 import numpy as np
 
+import color
+
 orange      = [255/255, 127/255, 17 /255]
 pi = 3.14159265358979323846
 
@@ -23,4 +25,4 @@ def circle_vertices(x, y, radius, number_segment, color):
     print(circle_y)
 
 
-circle_vertices1 = circle_vertices(0, 0, 1, 6, orange)
+circle_vertices1 = circle_vertices(0, 0, 1, 6, color.orange)

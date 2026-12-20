@@ -6,39 +6,110 @@ import pygame
 # in case pi ever change ¯\_(ツ)_/¯
 pi = 3.14159265358979323846
 
+# --- color ---
+import color
 
-# --- color monolith ---
 
-red_dark    = [97 /255, 0  /255, 6  /255]
-red_light   = [220/255, 100/255, 100/255]
-orange_dark = [214/255, 40 /255, 40 /255]
-orange      = [255/255, 127/255, 17 /255]
-peach       = [255/255, 176/255, 144/255]
-yellow      = [252/255, 191/255, 73 /255]
+# 1 -- bodies --
+class Body:
+    def __init__(self, pos, acc, vel, mass, radius, quality = 16, color = color.red_light):
+        self.pos     = np.array(pos, dtype = float)
+        self.acc     = np.array(acc, dtype = float)
+        self.vel     = np.array(vel, dtype = float)
+        self.quality = quality
+        self.mass    = mass
+        self.radius  = radius
+        self.color   = color
 
-green_dark  = [91 /255, 126/255, 60 /255]
-green_light = [100/255, 200/255, 100/255]
+# 2 -- relation --
+# pas correcte mais utile pour le debug
+# ABRUTIS OUBLIE DE D AJOUTER LES RULES A RULESS
+def gravity(bodies):
+    for body in bodies:
+        force = 0.5
+        body.acc[1] = body.acc[1] - force
+        
 
-teal_dark   = [40 /255, 90 /255, 72 /255]
-teal_medium = [64 /255, 138/255, 113/255]
-teal_light  = [176/255, 228/255, 204/255]
+def wall(bodies):
+    for body in bodies:
 
-blue_dark   = [56 /255, 82 /255, 180/255]
-blue_light  = [100/255, 100/255, 220/255]
+        if body.pos[0] <= -1 + body.radius:
+            body.vel[0] = -body.vel[0]
 
-purple      = [93 /255, 28 /255, 106/255]
-pink        = [202/255, 89 /255, 149/255]
+        if body.pos[0] >=  1 - body.radius:
+            body.vel[0] = -body.vel[0]
 
-black       = [50 /255, 51 /255, 57 /255]
-true_black  = [0.1,0.1,0.1]
-gray        = [150/255, 150/255, 150/255]
-white       = [1, 1, 1]
+        if body.pos[1] <= -1 + body.radius:
+            body.vel[1] = -body.vel[1]
 
-#create a scene
+        if body.pos[1] >=  1 - body.radius:
+            body.vel[1] = -body.vel[1]
+
+
+rules = [gravity, wall]
+# 3 -- world -- 
+class ZAWARUDO:
+    def __init__(self, bodies, rules):
+        print("init")
+        self.bodies = bodies
+        self.rules = rules
+
+
+    def update(self, dt):
+        for body in self.bodies:
+            body.acc[:] = 0 # clear the list
+
+        for rule in self.rules:
+            rule(self.bodies)
+
+        for body in self.bodies:
+            body.vel += body.acc * dt
+            body.pos += body.vel * dt
+
+            #print("------------")
+
+# 4 -- render --
+def circle_vertices(body):
+    segment_angle_degrees = 360 / body.quality
+    #print(segment_angle_degrees)
+
+    segment_angle_radian = (pi / 180) * segment_angle_degrees
+    #print(segment_angle_radian)
+
+    circle_x = []
+    circle_y = []
+    
+    #manually create the first vertex to allow the first triangle to generate
+    circle_x.append(body.radius)
+    circle_y.append(0.0)
+    
+    for i in range(body.quality):
+
+        circle_x.append((np.cos( (i+1) * segment_angle_radian) * body.radius))
+        circle_y.append((np.sin( (i+1) * segment_angle_radian) * body.radius))
+        # add the center and last triangle vertex to generate fully
+        circle_x.append(0.0)
+        circle_y.append(0.0)
+
+        circle_x.append((np.cos( (i+1) * segment_angle_radian) * body.radius))
+        circle_y.append((np.sin( (i+1) * segment_angle_radian) * body.radius))
+
+
+    xs = np.array(circle_x)
+    ys = np.array(circle_y)
+    # fill every column with the same color
+    r = np.full(len(circle_x), body.color[0])
+    g = np.full(len(circle_x), body.color[1])
+    b = np.full(len(circle_x), body.color[2])
+    
+    vertices = np.column_stack((xs, ys, r, g, b)).astype("f4")
+
+    return vertices
+
 class Scene:
-    def __init__(self, ctx, circle_vertices1):
+    def __init__(self, ctx, vertices):
 
-        self.vertices = circle_vertices1
+        self.vertices = vertices
         self.ctx = ctx
 
         self.prog = ctx.program(
@@ -71,73 +142,40 @@ class Scene:
             """,
         )
 
-        self.x, self.y = 0.0, 0.0
-        self.vx, self.vy = 0.2, 0.0
-
-        
+        self.vbo = []
+        self.vao = []
 
         # create vbo and vao shader and buffer at init
-        self.vbo = ctx.buffer(self.vertices.tobytes())
-        self.vao = ctx.vertex_array(self.prog, self.vbo, "in_vert", "in_color")
-
-    def render(self):
-        #now = pygame.time.get_ticks() / 1000.0
-
-        screen_color = [255/255, 255/255, 255/255]
-        self.ctx.screen.clear(color=(screen_color[0], screen_color[1], screen_color[2], 1.0))
-
-        self.prog["offset"].value = (self.x, self.y)
-
-        #render the vertex
-        self.vao.render()
-
-    def update(self, delta_time):
-        #a
-        self.x += self.vx * delta_time
-        self.x += self.vy * delta_time
+        for i in range(len(self.vertices)):
+            self.vbo.append(ctx.buffer(self.vertices[i].tobytes()))
+            self.vao.append(ctx.vertex_array(self.prog, self.vbo[i], "in_vert", "in_color"))
 
 
-def circle_vertices(x, y, radius, number_segment, color):
-    segment_angle_degrees = 360 / number_segment
-    #print(segment_angle_degrees)
+    def render(self, bodies):
+        self.ctx.screen.clear(color=(color.white[0], color.white[1], color.white[2], 1.0))
 
-    segment_angle_radian = (pi / 180) * segment_angle_degrees
-    #print(segment_angle_radian)
+        i=0
+        for body in bodies:
+            self.prog["offset"].value = (body.pos[0], body.pos[1])
 
-    circle_x = []
-    circle_y = []
-    
-    #manually create the first vertex to allow the first triangle to generate
-    circle_x.append(radius + x)
-    circle_y.append(0.0 + y)
-    
-    for i in range(number_segment):
+            #render the vertex
+            self.vao[i].render()
+            i+=1
 
-        circle_x.append((np.cos( (i+1) * segment_angle_radian) * radius + x))
-        circle_y.append((np.sin( (i+1) * segment_angle_radian) * radius + y))
-        # add the center and last triangle vertex to generate fully
-        circle_x.append(0.0 + x)
-        circle_y.append(0.0 + y)
+# 5 -- setup --
 
-        circle_x.append((np.cos( (i+1) * segment_angle_radian) * radius + x))
-        circle_y.append((np.sin( (i+1) * segment_angle_radian) * radius + y))
+def setup_bodies():
+    return [ 
+        Body(pos=(0.0, 0.0),  acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500, radius= 0.05,  quality= 12, color= color.green_light),
+        Body(pos=(0.0, 0.01), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.green_dark),
+        Body(pos=(0.0, 0.02), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.blue_light),
+        Body(pos=(0.0, 0.03), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.blue_dark),
+        Body(pos=(0.0, 0.04), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.teal_light),
+        Body(pos=(0.0, 0.05), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.teal_dark),
+        Body(pos=(0.0, 0.06), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.red_dark),
+    ]
 
-
-    xs = np.array(circle_x)
-    ys = np.array(circle_y)
-    # fill every column with the same color
-    r = np.full(len(circle_x), color[0])
-    g = np.full(len(circle_x), color[1])
-    b = np.full(len(circle_x), color[2])
-    
-    vertices = np.column_stack((xs, ys, r, g, b)).astype("f4")
-
-    return vertices
-
-
-
-
-def main():
+def setup_pygame():
     #display setting
     pygame.display.init()
     pygame.display.gl_set_attribute(pygame.GL_CONTEXT_MAJOR_VERSION, 3)
@@ -148,32 +186,42 @@ def main():
     pygame.init()
     pygame.display.set_mode((600, 600), flags=pygame.OPENGL | pygame.DOUBLEBUF, vsync=True)
 
-    clock = pygame.time.Clock()
-
     ctx = moderngl.get_context()
 
-    # build / init a circle
-    circle_vertices1 = circle_vertices(0.0, 0.0, 0.5, 24, orange)
+    return ctx
 
+
+# 6 -- loop --
+
+def start():
+    bodies = setup_bodies()
+    world = ZAWARUDO(bodies, rules)
+
+    vertices = []
+
+    for body in bodies:
+        vertices.append(circle_vertices(body))
+
+    ctx = setup_pygame()
+    render = Scene(ctx, vertices)
     
-    scene = Scene(ctx,circle_vertices1)    
+    clock = pygame.time.Clock()
 
-    #keep rendering the scene and check for input
     running = True
-
     while running:
-        delta_time = clock.tick(60) / 1000
+        dt = clock.tick(60) / 1000
 
         for event in pygame.event.get():
             if event.type == pygame.KEYDOWN and event.key == pygame.K_e:
                 running = False
 
-        scene.update(delta_time)
-        scene.render()
+        world.update(dt)
+        render.render(world.bodies)
+
 
         pygame.display.flip()
 
     pygame.quit()
 
-if __name__ == "__main__":
-    main()
+
+start()
