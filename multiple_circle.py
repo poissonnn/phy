@@ -2,9 +2,12 @@ import moderngl
 import numpy as np
 
 import pygame
+import random
 
 # in case pi ever change ¯\_(ツ)_/¯
 pi = 3.14159265358979323846
+g = 9.81
+
 
 # --- color ---
 import color
@@ -34,15 +37,19 @@ def wall(bodies):
     for body in bodies:
 
         if body.pos[0] <= -1 + body.radius:
+            body.pos[0] = -1 + body.radius
             body.vel[0] = -body.vel[0]
 
         if body.pos[0] >=  1 - body.radius:
+            body.pos[0] =  1 - body.radius
             body.vel[0] = -body.vel[0]
 
         if body.pos[1] <= -1 + body.radius:
+            body.pos[1] = -1 + body.radius
             body.vel[1] = -body.vel[1]
 
         if body.pos[1] >=  1 - body.radius:
+            body.pos[1] =  1 - body.radius
             body.vel[1] = -body.vel[1]
 
 
@@ -152,7 +159,7 @@ class Scene:
 
 
     def render(self, bodies):
-        self.ctx.screen.clear(color=(color.white[0], color.white[1], color.white[2], 1.0))
+        self.ctx.screen.clear(color=(color.black[0], color.black[1], color.black[2], 1.0))
 
         i=0
         for body in bodies:
@@ -165,15 +172,17 @@ class Scene:
 # 5 -- setup --
 
 def setup_bodies():
-    return [ 
-        Body(pos=(0.0, 0.0),  acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500, radius= 0.05,  quality= 12, color= color.green_light),
-        Body(pos=(0.0, 0.01), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.green_dark),
-        Body(pos=(0.0, 0.02), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.blue_light),
-        Body(pos=(0.0, 0.03), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.blue_dark),
-        Body(pos=(0.0, 0.04), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.teal_light),
-        Body(pos=(0.0, 0.05), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.teal_dark),
-        Body(pos=(0.0, 0.06), acc=(0.0, 0.0), vel=(-0.5, -1.0), mass= 500,  radius= 0.05, quality= 12, color= color.red_dark),
-    ]
+    result = []
+    color_base = color.green_dark
+    for i in range(1000):
+        circle_color = [
+            color_base[0] + 0.0005 *i,
+            color_base[1] + 0.0005 *i,
+            color_base[2] + 0.0005 *i,]
+
+        result.append(Body(pos=(0.0, 0.0),  acc=(0.0, 0.0), vel=(random.uniform(-1.0, 1.0)  , random.uniform(-1.0, 1.0)), mass= 500, radius= 0.05, quality= 12, color= circle_color))
+
+    return result
 
 def setup_pygame():
     #display setting
